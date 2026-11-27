@@ -478,6 +478,12 @@
 								[(ngModel)]="editDraft.guardianPhone"
 								placeholder="(00) 00000-0000"
 						/></label>
+						<label
+							>Palavra-chave de segurança<input
+								[(ngModel)]="editDraft.keyword"
+								placeholder="Palavra combinada com os pais"
+								autocomplete="off"
+							/></label>
 						<label class="check-label">
 							<input
 								type="checkbox"
@@ -953,14 +959,7 @@
 				>
 					{{ cadastroError }}
 				</div>
-				<div
-					class="form-msg"
-					role="note"
-				>
-					E-mail do responsável, CPF e data de nascimento do aluno são enviados
-					para a API. Turma e telefone do responsável são mantidos neste
-					navegador até que esses campos também sejam implementados no back-end.
-				</div>
+
 
 				<div class="form-grid">
 					<label>
@@ -1027,6 +1026,15 @@
 							type="tel"
 							[(ngModel)]="cadastroDraft.guardianPhone"
 							placeholder="(00) 00000-0000"
+						/>
+					</label>
+
+					<label>
+						Palavra-chave de segurança
+						<input
+							[(ngModel)]="cadastroDraft.keyword"
+							placeholder="Palavra combinada com os pais"
+							autocomplete="off"
 						/>
 					</label>
 
@@ -1279,6 +1287,12 @@
 								[(ngModel)]="editDraft.guardianPhone"
 								placeholder="(00) 00000-0000"
 							/></label>
+						<label
+							>Palavra-chave de segurança<input
+								[(ngModel)]="editDraft.keyword"
+								placeholder="Palavra combinada com os pais"
+								autocomplete="off"
+							/></label>
 						<label class="check-label">
 							<input
 								type="checkbox"
@@ -1480,31 +1494,67 @@
 			>
 				Aluno já chamado e aguardando na portaria.
 			</div>
-			<strong class="child-confirm-question">É seu filho?</strong>
-			<div class="child-confirm-actions">
-				<button
-					class="secondary-btn"
-					type="button"
-					[disabled]="manualConfirmBusy"
-					(click)="cancelManual()"
+			<strong class="child-confirm-question">Dados de quem está buscando</strong>
+			<form
+				class="manual-call-form"
+				(ngSubmit)="confirmManual()"
+			>
+				<label>
+					Nome do responsável que está buscando
+					<input
+						[(ngModel)]="manualForm.guardianName"
+						name="guardianName"
+						placeholder="Nome de quem está buscando a criança"
+						autocomplete="off"
+					/>
+				</label>
+				<label>
+					Chave de segurança
+					<input
+						[(ngModel)]="manualForm.keyword"
+						name="keyword"
+						placeholder="Palavra-chave cadastrada pelos pais"
+						autocomplete="off"
+					/>
+				</label>
+				<div
+					class="form-msg form-msg-error"
+					role="alert"
+					*ngIf="manualFormError"
 				>
-					{{ svc.isCalled(pending.id) ? 'Fechar' : 'Não — tentar novamente' }}
-				</button>
-				<button
-					class="primary-btn"
-					type="button"
-					[disabled]="manualConfirmBusy"
-					(click)="confirmManual()"
+					{{ manualFormError }}
+				</div>
+				<div
+					class="form-msg"
+					role="alert"
+					*ngIf="apiActionError"
 				>
-					{{
-						manualConfirmBusy
-							? 'Enviando...'
-							: svc.isCalled(pending.id)
-								? 'Chamar novamente'
-								: 'Sim, é meu filho'
-					}}
-				</button>
-			</div>
+					{{ apiActionError }}
+				</div>
+				<div class="child-confirm-actions">
+					<button
+						class="secondary-btn"
+						type="button"
+						[disabled]="manualConfirmBusy"
+						(click)="cancelManual()"
+					>
+						Cancelar
+					</button>
+					<button
+						class="primary-btn"
+						type="submit"
+						[disabled]="manualConfirmBusy"
+					>
+						{{
+							manualConfirmBusy
+								? 'Enviando...'
+								: svc.isCalled(pending.id)
+									? 'Chamar novamente'
+									: 'Chamar aluno'
+						}}
+					</button>
+				</div>
+			</form>
 		</div>
 	</div>
 </div>

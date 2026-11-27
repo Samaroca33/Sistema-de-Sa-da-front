@@ -128,6 +128,9 @@ readonly navItems: NavItem[] = [
 	childConfirmBusy = false;
 	/** Bloqueia o botão "Sim" da chamada manual durante o envio. */
 	manualConfirmBusy = false;
+	/** Dados preenchidos pela inspetora no formulário da chamada manual. */
+	manualForm = { guardianName: '', keyword: '' };
+	manualFormError = '';
 	/** Mensagem de sucesso após confirmar a chamada. */
 	successNotice = '';
 	apiActionError = '';
@@ -236,6 +239,38 @@ readonly navItems: NavItem[] = [
 		this.authService.saveFullscreenPin(pin);
 		this.newFullscreenPin = '';
 		this.fullscreenPinSuccess = 'Código atualizado com sucesso.';
+	}
+
+	/** Bloqueia clique-direito, arrastar e cópia de conteúdo (protege as fotos de alunos e motoristas). */
+	@HostListener('document:contextmenu', ['$event'])
+	onContextMenu(event: Event): void {
+		event.preventDefault();
+	}
+
+	@HostListener('document:dragstart', ['$event'])
+	onDragStart(event: Event): void {
+		const target = event.target as HTMLElement | null;
+		if (target && (target.tagName === 'IMG' || target.closest('img, .avatar, .tv-square'))) {
+			event.preventDefault();
+		}
+	}
+
+	@HostListener('document:copy', ['$event'])
+	onCopy(event: Event): void {
+		event.preventDefault();
+	}
+
+	@HostListener('document:cut', ['$event'])
+	onCut(event: Event): void {
+		event.preventDefault();
+	}
+
+	/** Evita salvar/imprimir a página (Ctrl+S / Ctrl+P / Ctrl+U). */
+	@HostListener('document:keydown', ['$event'])
+	onKeyDown(event: KeyboardEvent): void {
+		if ((event.ctrlKey || event.metaKey) && ['s', 'p', 'u'].includes(event.key.toLowerCase())) {
+			event.preventDefault();
+		}
 	}
 
 	@HostListener('document:fullscreenchange')
@@ -851,6 +886,8 @@ readonly navItems: NavItem[] = [
 		// Mesmo que o aluno já esteja na fila, abre o aviso: ele pode querer
 		// reenviar a chamada (aluno não ouviu o aviso na TV).
 		this.pending = student;
+		this.manualForm = { guardianName: '', keyword: '' };
+		this.manualFormError = '';
 		this.manualConfirmed = null;
 		this.apiActionError = '';
 		this.successNotice = '';
@@ -859,12 +896,25 @@ readonly navItems: NavItem[] = [
 	}
 
 	/**
-	 * "Sim, é meu filho" na chamada manual: só aqui o aluno é enviado ao
-	 * back-end (POST /chamadas/manual) e aparece na fila e na TV.
+	 * "Chamar" no formulário da chamada manual: valida a palavra-chave e só
+	 * aqui o aluno é enviado ao back-end (POST /chamadas/manual).
 	 */
 	async confirmManual(): Promise<void> {
 		const student = this.pending;
 		if (!student || this.manualConfirmBusy) return;
+		const guardian = this.manualForm.guardianName.trim();
+		if (!guardian) {
+			this.manualFormError = 'Informe o nome de quem está buscando o aluno.';
+			return;
+		}
+		const expected = (student.keyword ?? '').trim().toLowerCase();
+		const typed = this.manualForm.keyword.trim().toLowerCase();
+		if (!expected || typed !== expected) {
+			this.manualFormError =
+				'Chave de segurança incorreta. Confirme a palavra-chave com os responsáveis.';
+			return;
+		}
+		this.manualFormError = '';
 		const jaChamado = this.svc.isCalled(student.id);
 		this.manualConfirmBusy = true;
 		this.apiActionError = '';
@@ -889,6 +939,7 @@ readonly navItems: NavItem[] = [
 	cancelManual(): void {
 		this.pending = null;
 		this.manualConfirmBusy = false;
+		this.manualFormError = '';
 		this.successNotice = '';
 	}
 
@@ -1192,7 +1243,8 @@ readonly navItems: NavItem[] = [
 			d.cpf?.trim() &&
 			d.birthDate &&
 			d.parentName?.trim() &&
-			d.guardianPhone?.trim()
+			d.guardianPhone?.trim() &&
+			d.keyword?.trim()
 		);
 	}
 
@@ -1254,6 +1306,7 @@ readonly navItems: NavItem[] = [
 				cpf: d.cpf?.trim(),
 				birthDate: d.birthDate,
 				guardianPhone: d.guardianPhone?.trim(),
+			keyword: d.keyword?.trim(),
 				rfidCard: this.normalizeCard(d.rfidCard),
 				avatarColor: '#C8102E',
 				isVan: !!d.isVan,
@@ -1283,7 +1336,7 @@ readonly navItems: NavItem[] = [
 			cpf: '',
 			birthDate: '',
 			guardianPhone: '',
-			rfidCard: '',
+			keyword: '',
 			isVan: false,
 			vanDriverId: undefined,
 			photo: undefined,

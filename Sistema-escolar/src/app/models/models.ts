@@ -26,6 +26,8 @@ export interface Student {
   cpf?: string;
   birthDate?: string;
   guardianPhone?: string;
+  /** Palavra-chave de segurança informada pelos pais no cadastro. */
+  keyword?: string;
 }
 
 export interface VanDriver {

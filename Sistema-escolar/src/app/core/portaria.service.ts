@@ -83,6 +83,7 @@ type StudentMeta = {
 	parentName?: string;
 	parentRelation?: string;
 	guardianPhone?: string;
+	keyword?: string;
 	email?: string;
 	cpf?: string;
 	birthDate?: string;
@@ -296,6 +297,7 @@ export class PortariaService {
 			cpf: aluno.cpf || meta.cpf || '',
 			birthDate: aluno.dataNascimento || meta.birthDate || '',
 			guardianPhone: meta.guardianPhone || '',
+			keyword: meta.keyword || '',
 		};
 	}
 
@@ -387,6 +389,7 @@ export class PortariaService {
 			parentName: data.parentName,
 			parentRelation: data.parentRelation,
 			guardianPhone: data.guardianPhone,
+			keyword: data.keyword,
 			email: data.email,
 			cpf: data.cpf,
 			birthDate: data.birthDate,
@@ -530,6 +533,7 @@ export class PortariaService {
 			parentName: student.parentName,
 			parentRelation: student.parentRelation,
 			guardianPhone: student.guardianPhone,
+			keyword: student.keyword,
 			email: student.email,
 			cpf: student.cpf,
 			birthDate: student.birthDate,

@@ -506,6 +506,37 @@ button {
   width: 100%;
 }
 
+/* Formulário da chamada manual (inspetora) */
+.manual-call-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.manual-call-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.manual-call-form input {
+  width: 100%;
+}
+
+.manual-call-form .form-msg {
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.manual-call-form .form-msg-error {
+  color: #f87171;
+}
+
 @media (min-width: 520px) {
   .child-confirm-actions {
     flex-direction: row-reverse;
@@ -1292,6 +1323,16 @@ app-avatar {
 
 .avatar {
   overflow: hidden;
+}
+
+/* ---------- Proteção de fotos: sem arrastar, copiar, salvar ou clique-direito ---------- */
+img {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-drag: none;
 }
 
 .avatar img {
