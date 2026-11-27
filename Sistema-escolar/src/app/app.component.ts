@@ -920,10 +920,13 @@ readonly navItems: NavItem[] = [
 		this.apiActionError = '';
 		try {
 			// Envia o nome de quem busca e a chave de segurança ao back-end.
-			// Se o back-end ainda não aceita esses campos, repete sem eles.
+			// Só repete sem os campos se for erro de validação (400): back-end
+			// antigo sem suporte a responsavelBusca/palavraChave. Erros 500 não
+			// escondem o problema — o usuário vê a falha real.
 			try {
 				await this.svc.callManual(student, guardian, this.manualForm.keyword.trim());
-			} catch (extraFieldError) {
+			} catch (extraFieldError: any) {
+				if (extraFieldError?.status !== 400) throw extraFieldError;
 				console.warn(
 					'Back-end sem suporte a responsavelBusca/palavraChave em /chamadas/manual; reenviando só com alunoId.',
 					extraFieldError,
