@@ -668,10 +668,46 @@ export class PortariaService {
 		return result;
 	}
 
+	/**
+	 * Chamada por CARTÃO DE ALUNO após o "Sim, é meu filho".
+	 * Usa POST /leituras (fluxo de cartão do back-end, sem palavra-chave). Antes o
+	 * front usava /chamadas/manual, que exige responsavelBusca + palavraChave e
+	 * respondia 400, então a chamada nunca era registrada.
+	 * O back-end é idempotente: se já houver chamada aguardando, devolve a existente.
+	 */
+	async callByStudentCard(uid: string, student?: Student): Promise<void> {
+		const result = await firstValueFrom(
+			this.http.post<LeituraApi>(`${API_BASE_URL}/leituras`, {
+				uid: uid.trim().toUpperCase().replace(/\s+/g, ''),
+				ponto: 'PORTARIA',
+			}),
+		);
+		const call = result?.chamada;
+		if (!call) {
+			throw new Error('O back-end não registrou a chamada para este cartão.');
+		}
+		const alunoId = String(call.alunoId ?? student?.id ?? '');
+		if (alunoId) this.calledToday.add(alunoId);
+		const known = student ?? this.students().find((s) => s.id === alunoId);
+		if (known) {
+			const now = new Date();
+			this.queue.update((items) => [
+				{
+					id: String(call.id ?? `LOCAL-${now.getTime()}`),
+					student: known,
+					queuedAt: call.criadoEm ? new Date(call.criadoEm) : now,
+				},
+				...items.filter((i) => i.student.id !== known.id),
+			]);
+		}
+		this.refreshQueueSoon();
+	}
+
 	async confirmGuardianRead(uid: string, alunoId: number): Promise<void> {
 		const call = await firstValueFrom(
 			this.http.post<ChamadaApi>(`${API_BASE_URL}/leituras/confirmacao`, {
-				uid,
+				// O back-end só ignora maiúsculas e bordas: remove espaços internos aqui.
+				uid: uid.trim().toUpperCase().replace(/\s+/g, ''),
 				alunoId,
 			}),
 		);

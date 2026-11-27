@@ -580,12 +580,9 @@ readonly navItems: NavItem[] = [
 						.students()
 						.find((s) => s.id === String(current.alunoId))
 				: undefined;
-			if (student) {
-				await this.svc.callManual(student);
-			} else {
-				await this.svc.confirmGuardianRead(current.uid, current.alunoId ?? 0);
-				await this.svc.loadStudents();
-			}
+			// Cartão de aluno: registra a chamada pelo fluxo de cartão (POST /leituras).
+			// Não usar /chamadas/manual aqui: ele exige nome do responsável e palavra-chave.
+			await this.svc.callByStudentCard(current.uid, student);
 			this.successNotice = current.jaChamado
 				? `Chamada de ${current.nome} reenviada para a TV.`
 				: `${current.nome} foi avisado(a) e está a caminho da portaria.`;
@@ -593,8 +590,10 @@ readonly navItems: NavItem[] = [
 			this.childConfirm = null;
 		} catch (error) {
 			console.error('Falha ao confirmar a chamada do aluno', error);
-			this.apiActionError =
-				'Não foi possível registrar a chamada no back-end.';
+			const detalhe = (error as any)?.error?.erro ?? (error as any)?.message;
+			this.apiActionError = detalhe
+				? `Não foi possível registrar a chamada: ${detalhe}`
+				: 'Não foi possível registrar a chamada no back-end.';
 		} finally {
 			this.childConfirmBusy = false;
 		}
@@ -644,8 +643,10 @@ readonly navItems: NavItem[] = [
 			if (this.confirmed) setTimeout(() => (this.confirmed = null), 3500);
 		} catch (error) {
 			console.error('Falha ao confirmar aluno do responsável', error);
-			this.apiActionError =
-				'Não foi possível confirmar o aluno para este cartão de responsável.';
+			const detalhe = (error as any)?.error?.erro;
+			this.apiActionError = detalhe
+				? `Não foi possível confirmar o aluno: ${detalhe}`
+				: 'Não foi possível confirmar o aluno para este cartão de responsável.';
 		}
 	}
 
