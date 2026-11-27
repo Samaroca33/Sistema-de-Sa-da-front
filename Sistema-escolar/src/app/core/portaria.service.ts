@@ -27,7 +27,8 @@ interface AlunoApi {
 	ativo: boolean;
 	cpf?: string | null;
 	dataNascimento?: string | null;
-	/** Palavra-chave de segurança (campo novo no back-end; pode não vir ainda). */
+	/** Palavra-chave de segurança (nome no back-end do aluno: "keyword"). */
+	keyword?: string | null;
 	palavraChave?: string | null;
 }
 
@@ -299,7 +300,7 @@ export class PortariaService {
 			cpf: aluno.cpf || meta.cpf || '',
 			birthDate: aluno.dataNascimento || meta.birthDate || '',
 			guardianPhone: meta.guardianPhone || '',
-			keyword: aluno.palavraChave || meta.keyword || '',
+			keyword: aluno.keyword || aluno.palavraChave || meta.keyword || '',
 		};
 	}
 
@@ -379,7 +380,8 @@ export class PortariaService {
 			email: data.email?.trim() || null,
 			cpf: data.cpf?.trim() || null,
 			dataNascimento: data.birthDate || null,
-			palavraChave: data.keyword?.trim() || null,
+			// Campo da palavra-chave no back-end é "keyword" no aluno.
+			keyword: data.keyword?.trim() || null,
 			matricula: `ALU${Date.now()}`,
 			ativo: true,
 		};
@@ -516,7 +518,8 @@ export class PortariaService {
 			email: student.email?.trim() || null,
 			cpf: student.cpf?.trim() || null,
 			dataNascimento: student.birthDate || null,
-			palavraChave: student.keyword?.trim() || null,
+			// Campo da palavra-chave no back-end é "keyword" no aluno.
+			keyword: student.keyword?.trim() || null,
 			matricula: `ALU${student.id}`,
 			ativo: true,
 		};
@@ -781,13 +784,15 @@ export class PortariaService {
 	}
 
 	/**
-	 * Registra a chamada do aluno (aparece na fila e na TV).
-	 * Só deve ser chamado DEPOIS da confirmação "é seu filho?" na tela —
-	 * antes disso nada é enviado ao back-end.
+	 * Registra a chamada manual (aparece na fila e na TV).
+	 * Envia também o nome de quem busca e a palavra-chave digitada pela
+	 * inspetora — o back-end valida a chave contra a cadastrada no aluno
+	 * e registra o nome no evento de acesso.
 	 */
 	async callManual(student: Student, guardianName?: string, keyword?: string): Promise<void> {
 		const body: Record<string, unknown> = { alunoId: Number(student.id) };
-		// Campos novos: o back-end pode ignorá-los até implementar o suporte.
+		// Campos do contrato atualizado do back-end: sempre enviamos quando
+		// preenchidos. O servidor valida a palavra-chave.
 		if (guardianName?.trim()) body['responsavelBusca'] = guardianName.trim();
 		if (keyword?.trim()) body['palavraChave'] = keyword.trim();
 		const call = await firstValueFrom(

@@ -919,20 +919,9 @@ readonly navItems: NavItem[] = [
 		this.manualConfirmBusy = true;
 		this.apiActionError = '';
 		try {
-			// Envia o nome de quem busca e a chave de segurança ao back-end.
-			// Só repete sem os campos se for erro de validação (400): back-end
-			// antigo sem suporte a responsavelBusca/palavraChave. Erros 500 não
-			// escondem o problema — o usuário vê a falha real.
-			try {
-				await this.svc.callManual(student, guardian, this.manualForm.keyword.trim());
-			} catch (extraFieldError: any) {
-				if (extraFieldError?.status !== 400) throw extraFieldError;
-				console.warn(
-					'Back-end sem suporte a responsavelBusca/palavraChave em /chamadas/manual; reenviando só com alunoId.',
-					extraFieldError,
-				);
-				await this.svc.callManual(student);
-			}
+			// O back-end valida a palavra-chave contra a cadastrada no aluno
+			// e registra o nome de quem está buscando no evento de acesso.
+			await this.svc.callManual(student, guardian, this.manualForm.keyword.trim());
 			this.manualConfirmed = student;
 			this.successNotice = jaChamado
 				? `Chamada de ${student.name} reenviada para a TV.`
