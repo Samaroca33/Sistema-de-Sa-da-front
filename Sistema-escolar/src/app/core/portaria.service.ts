@@ -30,6 +30,10 @@ interface AlunoApi {
 	/** Palavra-chave de segurança (nome no back-end do aluno: "keyword"). */
 	keyword?: string | null;
 	palavraChave?: string | null;
+	/** Responsável do aluno (qualquer parentesco). */
+	responsavelNome?: string | null;
+	responsavelParentesco?: string | null;
+	responsavelTelefone?: string | null;
 }
 
 interface CartaoApi {
@@ -265,10 +269,15 @@ export class PortariaService {
 	}
 
 	private studentFromApi(aluno: AlunoApi, cards: CartaoApi[]): Student {
-		const card = cards.find(
-			(c) =>
-				c.ativo && c.tipo === 'ALUNO' && Number(c.alunoId) === Number(aluno.id),
-		);
+		// Até 2 cartões ativos por aluno: o mais antigo é o principal.
+		const [card, card2] = cards
+			.filter(
+				(c) =>
+					c.ativo &&
+					c.tipo === 'ALUNO' &&
+					Number(c.alunoId) === Number(aluno.id),
+			)
+			.sort((a, b) => a.id - b.id);
 		const name = aluno.nome || 'Aluno sem nome';
 		const meta = this.readStudentMeta()[String(aluno.id)] ?? {};
 		return {
@@ -277,9 +286,13 @@ export class PortariaService {
 			// O DTO atual do back-end ainda não devolve a turma do aluno.
 			grade: meta.grade || 'Não informado',
 			class: meta.class || '—',
-			parentName: meta.parentName || 'Não informado',
-			parentRelation: meta.parentRelation || 'Responsável',
+			parentName: aluno.responsavelNome || meta.parentName || 'Não informado',
+			parentRelation:
+				aluno.responsavelParentesco || meta.parentRelation || 'Responsável',
 			rfidCard: card?.uid ?? '',
+			rfidCardId: card?.id,
+			rfidCard2: card2?.uid ?? '',
+			rfidCard2Id: card2?.id,
 			isVan: !!meta.isVan,
 			vanDriverId: meta.isVan ? meta.vanDriverId : undefined,
 			avatarColor: meta.avatarColor || '#C8102E',
@@ -299,7 +312,7 @@ export class PortariaService {
 			email: aluno.email || meta.email || '',
 			cpf: aluno.cpf || meta.cpf || '',
 			birthDate: aluno.dataNascimento || meta.birthDate || '',
-			guardianPhone: meta.guardianPhone || '',
+			guardianPhone: aluno.responsavelTelefone || meta.guardianPhone || '',
 			keyword: aluno.keyword || aluno.palavraChave || meta.keyword || '',
 		};
 	}
@@ -382,9 +395,19 @@ export class PortariaService {
 			dataNascimento: data.birthDate || null,
 			// Campo da palavra-chave no back-end é "keyword" no aluno.
 			keyword: data.keyword?.trim() || null,
+			// Categoria "Responsáveis": qualquer parentesco (mãe, pai, avó, tutor...).
+			responsavelNome: data.parentName?.trim() || null,
+			responsavelParentesco: data.parentRelation?.trim() || null,
+			responsavelTelefone: data.guardianPhone?.trim() || null,
+			// Cartões criados junto com o aluno: o 1º é obrigatório e o 2º é opcional.
+			cartaoUid: this.cleanUid(data.rfidCard),
+			cartaoUid2: this.cleanUid(data.rfidCard2) || null,
 			matricula: `ALU${Date.now()}`,
 			ativo: true,
 		};
+		if (!payload.cartaoUid) {
+			throw new Error('O aluno precisa de pelo menos 1 cartão RFID.');
+		}
 		const created = await firstValueFrom(
 			this.http.post<AlunoApi>(`${API_BASE_URL}/alunos`, payload),
 		);
@@ -408,16 +431,6 @@ export class PortariaService {
 		} else if (data.photo) {
 			// Foto em URL externa (http/https): salva apenas a URL, sem upload multipart.
 			this.saveStudentMeta(String(created.id), { photo: data.photo });
-		}
-		if (data.rfidCard?.trim()) {
-			await firstValueFrom(
-				this.http.post<CartaoApi>(`${API_BASE_URL}/cartoes`, {
-					uid: data.rfidCard.trim().toUpperCase().replace(/\s+/g, ''),
-					tipo: 'ALUNO',
-					ativo: true,
-					alunoId: created.id,
-				}),
-			);
 		}
 		await this.loadStudents();
 		const saved = this.students().find(
@@ -520,6 +533,9 @@ export class PortariaService {
 			dataNascimento: student.birthDate || null,
 			// Campo da palavra-chave no back-end é "keyword" no aluno.
 			keyword: student.keyword?.trim() || null,
+			responsavelNome: student.parentName?.trim() || null,
+			responsavelParentesco: student.parentRelation?.trim() || null,
+			responsavelTelefone: student.guardianPhone?.trim() || null,
 			matricula: `ALU${student.id}`,
 			ativo: true,
 		};
@@ -570,6 +586,58 @@ export class PortariaService {
 				alunoId: Number(alunoId),
 			}),
 		);
+	}
+
+	/** Normaliza o UID: sem espaços e em maiúsculas (igual ao que o back-end grava). */
+	private cleanUid(value?: string | null): string {
+		return (value ?? '').trim().toUpperCase().replace(/\s+/g, '');
+	}
+
+	/**
+	 * Sincroniza os cartões RFID do aluno na edição (máximo 2; só o principal é obrigatório).
+	 * - Principal: troca o UID (PUT) ou cria (POST) se ainda não existir. Não pode ficar vazio.
+	 * - Segundo: cria, troca ou remove (DELETE) quando o campo é esvaziado.
+	 */
+	async syncStudentCards(
+		alunoId: string | number,
+		current: { id1?: number; uid1?: string; id2?: number; uid2?: string },
+		uid1Raw: string | undefined,
+		uid2Raw: string | undefined,
+	): Promise<void> {
+		const uid1 = this.cleanUid(uid1Raw);
+		const uid2 = this.cleanUid(uid2Raw);
+		if (!uid1) throw new Error('O aluno precisa de pelo menos 1 cartão RFID.');
+		if (uid2 && uid1 === uid2) {
+			throw new Error('Os dois cartões precisam ter UIDs diferentes.');
+		}
+		const cartoes = `${API_BASE_URL}/cartoes`;
+
+		// 1) Remove primeiro o 2º cartão esvaziado (o principal garante o mínimo de 1).
+		if (current.id2 && !uid2) {
+			await firstValueFrom(this.http.delete(`${cartoes}/${current.id2}`));
+		}
+		// 2) Principal.
+		if (current.id1) {
+			if (this.cleanUid(current.uid1) !== uid1) {
+				await firstValueFrom(
+					this.http.put(`${cartoes}/${current.id1}`, { uid: uid1 }),
+				);
+			}
+		} else {
+			await this.registerCard(alunoId, uid1);
+		}
+		// 3) Segundo cartão.
+		if (uid2) {
+			if (current.id2) {
+				if (this.cleanUid(current.uid2) !== uid2) {
+					await firstValueFrom(
+						this.http.put(`${cartoes}/${current.id2}`, { uid: uid2 }),
+					);
+				}
+			} else {
+				await this.registerCard(alunoId, uid2);
+			}
+		}
 	}
 
 	/**

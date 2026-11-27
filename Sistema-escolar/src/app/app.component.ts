@@ -8,7 +8,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PortariaService } from './core/portaria.service';
 import { AuthService } from './core/auth.service';
-import { ExitMode, Student, VanDriver, View } from './models/models';
+import {
+	ExitMode,
+	PARENTESCOS_RESPONSAVEL,
+	Student,
+	VanDriver,
+	View,
+} from './models/models';
 import { AvatarComponent } from './shared/avatar.component';
 import { TvComponent } from './tv/tv.component';
 import { LoginComponent } from './login.component';
@@ -75,6 +81,10 @@ readonly navItems: NavItem[] = [
 	editMessage = '';
 	/** Aguarda a próxima leitura do leitor RFID para vincular um cartão ao aluno em edição. */
 	rfidRegisterMode = false;
+	/** Qual cartão está sendo lido na edição: 1 = principal, 2 = segundo (opcional). */
+	rfidRegisterSlot: 1 | 2 = 1;
+	/** Parentescos da categoria "Responsáveis" (a criança pode não ter pais). */
+	readonly parentescos = PARENTESCOS_RESPONSAVEL;
 	pending: Student | null = null;
 	manualConfirmed: Student | null = null;
 
@@ -407,14 +417,28 @@ readonly navItems: NavItem[] = [
 			const clean = this.normalizeCard(uid);
 			const jaEmUso = this.svc
 				.students()
-				.find((s) => this.normalizeCard(s.rfidCard) === clean);
+				.find((s) => this.studentHasCard(s, clean));
 			this.cardId = '';
 			if (jaEmUso) {
 				this.cadastroError = `Este cartão já está cadastrado para ${jaEmUso.name}. Aproxime outro cartão.`;
 				this.cdr.detectChanges();
 				return;
 			}
-			this.cadastroDraft.rfidCard = clean;
+			const outroSlot =
+				this.cadastroRfidSlot === 1
+					? this.normalizeCard(this.cadastroDraft.rfidCard2)
+					: this.normalizeCard(this.cadastroDraft.rfidCard);
+			if (outroSlot && outroSlot === clean) {
+				this.cadastroError =
+					'Este cartão já foi lido para este aluno. Aproxime outro cartão.';
+				this.cdr.detectChanges();
+				return;
+			}
+			if (this.cadastroRfidSlot === 1) {
+				this.cadastroDraft.rfidCard = clean;
+			} else {
+				this.cadastroDraft.rfidCard2 = clean;
+			}
 			this.cadastroRfidMode = false;
 			this.cadastroError = '';
 			this.readerStatus = `UID lido: ${clean}`;
@@ -435,8 +459,7 @@ readonly navItems: NavItem[] = [
 				.students()
 				.find(
 					(s) =>
-						s.id !== this.editingStudent?.id &&
-						this.normalizeCard(s.rfidCard) === clean,
+						s.id !== this.editingStudent?.id && this.studentHasCard(s, clean),
 				);
 			if (jaEmUso) {
 				this.editError = `Este cartão já está cadastrado para ${jaEmUso.name}. Aproxime outro cartão.`;
@@ -444,7 +467,22 @@ readonly navItems: NavItem[] = [
 				this.cdr.detectChanges();
 				return;
 			}
-			this.editDraft.rfidCard = clean;
+			const outroSlot =
+				this.rfidRegisterSlot === 1
+					? this.normalizeCard(this.editDraft.rfidCard2)
+					: this.normalizeCard(this.editDraft.rfidCard);
+			if (outroSlot && outroSlot === clean) {
+				this.editError =
+					'Este cartão já está no outro campo deste aluno. Aproxime outro cartão.';
+				this.cardId = '';
+				this.cdr.detectChanges();
+				return;
+			}
+			if (this.rfidRegisterSlot === 1) {
+				this.editDraft.rfidCard = clean;
+			} else {
+				this.editDraft.rfidCard2 = clean;
+			}
 			this.rfidRegisterMode = false;
 			this.editMessage = `Cartão ${clean} lido. Clique em "Salvar alterações" para gravar no aluno.`;
 			this.readerStatus = `UID lido: ${clean}`;
@@ -457,7 +495,7 @@ readonly navItems: NavItem[] = [
 		const clean = this.normalizeCard(uid);
 		const localStudent = this.svc
 			.students()
-			.find((s) => this.normalizeCard(s.rfidCard) === clean);
+			.find((s) => this.studentHasCard(s, clean));
 
 		this.cardId = '';
 		this.unknownCard = false;
@@ -841,6 +879,15 @@ readonly navItems: NavItem[] = [
 		if (value) await this.handleScannedUid(value);
 	}
 
+	/** O UID pertence a um dos (até 2) cartões do aluno? */
+	private studentHasCard(student: Student, uid: string): boolean {
+		return (
+			!!uid &&
+			(this.normalizeCard(student.rfidCard) === uid ||
+				this.normalizeCard(student.rfidCard2) === uid)
+		);
+	}
+
 	private normalizeCard(value: unknown): string {
 		return String(value ?? '')
 			.trim()
@@ -1118,8 +1165,9 @@ readonly navItems: NavItem[] = [
 		}
 	}
 
-	registerRfidForEdit(): void {
+	registerRfidForEdit(slot: 1 | 2 = 1): void {
 		if (!this.editingStudent) return;
+		this.rfidRegisterSlot = slot;
 		this.editError = '';
 		this.editMessage = '';
 		this.rfidRegisterMode = true;
@@ -1194,6 +1242,17 @@ readonly navItems: NavItem[] = [
 			this.editError = 'Selecione o motorista da van do aluno.';
 			return;
 		}
+		// Pelo menos 1 cartão é obrigatório; o segundo é opcional.
+		const cartao1 = this.normalizeCard(this.editDraft.rfidCard);
+		const cartao2 = this.normalizeCard(this.editDraft.rfidCard2);
+		if (!cartao1) {
+			this.editError = 'O aluno precisa de pelo menos 1 cartão RFID.';
+			return;
+		}
+		if (cartao2 && cartao1 === cartao2) {
+			this.editError = 'Os dois cartões precisam ser diferentes.';
+			return;
+		}
 		try {
 			const updated: Student = {
 				...this.editingStudent,
@@ -1204,22 +1263,34 @@ readonly navItems: NavItem[] = [
 			} as Student;
 			const alunoId = this.editingStudent.id;
 			await this.svc.updateStudent(updated);
-			// Vincula o cartão RFID informado/ lido na edição, quando diferente do atual.
-			const novoUid = this.normalizeCard(this.editDraft.rfidCard);
-			const uidAtual = this.normalizeCard(this.editingStudent.rfidCard);
-			if (novoUid && novoUid !== uidAtual) {
+			// Sincroniza os cartões RFID (até 2): troca, adiciona ou remove o segundo.
+			const atual = this.editingStudent;
+			const mudouCartoes =
+				cartao1 !== this.normalizeCard(atual.rfidCard) ||
+				cartao2 !== this.normalizeCard(atual.rfidCard2);
+			if (mudouCartoes) {
 				try {
-					await this.svc.registerCard(alunoId, novoUid);
+					await this.svc.syncStudentCards(
+						alunoId,
+						{
+							id1: atual.rfidCardId,
+							uid1: atual.rfidCard,
+							id2: atual.rfidCard2Id,
+							uid2: atual.rfidCard2,
+						},
+						cartao1,
+						cartao2,
+					);
 					await this.svc.loadStudents();
-				} catch (error) {
-					console.error('Falha ao vincular cartão RFID', error);
-					this.editError = `Dados do aluno salvos, mas o cartão ${novoUid} não foi vinculado. Verifique se o UID já pertence a outro cadastro (POST /api/cartoes).`;
+				} catch (error: any) {
+					console.error('Falha ao atualizar cartões RFID', error);
+					this.editError = `Dados do aluno salvos, mas os cartões não foram atualizados. ${error?.error?.erro ?? error?.message ?? 'Verifique se o UID já pertence a outro cadastro.'}`;
 					return;
 				}
 			}
 			this.rfidRegisterMode = false;
-			this.editMessage = novoUid && novoUid !== uidAtual
-				? 'Dados e cartão RFID atualizados.'
+			this.editMessage = mudouCartoes
+				? 'Dados e cartões RFID atualizados.'
 				: 'Dados atualizados.';
 			this.editingStudent = null;
 			this.editDraft = {};
@@ -1245,8 +1316,13 @@ readonly navItems: NavItem[] = [
 			d.cpf?.trim() &&
 			d.birthDate &&
 			d.parentName?.trim() &&
+			d.parentRelation?.trim() &&
 			d.guardianPhone?.trim() &&
-			d.keyword?.trim()
+			d.keyword?.trim() &&
+			// Pelo menos 1 cartão RFID é obrigatório (o 2º é opcional e diferente do 1º).
+			this.normalizeCard(d.rfidCard) &&
+			(!this.normalizeCard(d.rfidCard2) ||
+				this.normalizeCard(d.rfidCard2) !== this.normalizeCard(d.rfidCard))
 		);
 	}
 
@@ -1303,26 +1379,30 @@ readonly navItems: NavItem[] = [
 				grade: d.grade!,
 				class: d.class!.trim().toUpperCase(),
 				parentName: d.parentName!.trim(),
-				parentRelation: d.parentRelation || 'Mãe',
+				parentRelation: d.parentRelation!.trim(),
 				email: d.email?.trim(),
 				cpf: d.cpf?.trim(),
 				birthDate: d.birthDate,
 				guardianPhone: d.guardianPhone?.trim(),
-			keyword: d.keyword?.trim(),
+				keyword: d.keyword?.trim(),
 				rfidCard: this.normalizeCard(d.rfidCard),
+				rfidCard2: this.normalizeCard(d.rfidCard2) || undefined,
 				avatarColor: '#C8102E',
 				isVan: !!d.isVan,
 				vanDriverId: d.isVan ? d.vanDriverId : undefined,
 				photo: d.photo,
 			});
-			this.cadastroMsg = d.rfidCard?.trim()
-				? `${student.name} foi cadastrado(a) com o cartão ${this.normalizeCard(d.rfidCard)}.`
-				: `${student.name} foi cadastrado(a) com sucesso.`;
+			const cartoesMsg = [d.rfidCard, d.rfidCard2]
+				.map((c) => this.normalizeCard(c))
+				.filter(Boolean)
+				.join(' e ');
+			this.cadastroMsg = `${student.name} foi cadastrado(a) com o cartão ${cartoesMsg}.`;
 			this.cadastroRfidMode = false;
 			this.cadastroDraft = this.newCadastroDraft();
-		} catch (error) {
+		} catch (error: any) {
 			console.error('Falha ao cadastrar aluno na API', error);
 			this.cadastroError =
+				error?.error?.erro ||
 				'Não foi possível salvar o aluno no back-end. Verifique se a API está ativa e se o endpoint POST /api/alunos está configurado.';
 		}
 	}
@@ -1333,12 +1413,14 @@ readonly navItems: NavItem[] = [
 			grade: '',
 			class: '',
 			parentName: '',
-			parentRelation: 'Mãe',
+			parentRelation: '',
 			email: '',
 			cpf: '',
 			birthDate: '',
 			guardianPhone: '',
 			keyword: '',
+			rfidCard: '',
+			rfidCard2: '',
 			isVan: false,
 			vanDriverId: undefined,
 			photo: undefined,
@@ -1350,10 +1432,13 @@ readonly navItems: NavItem[] = [
 	// ---------------------------------------------------------------
 	/** True enquanto aguarda a aproximação do cartão no formulário de cadastro. */
 	cadastroRfidMode = false;
+	/** Qual cartão está sendo lido no cadastro: 1 = principal (obrigatório), 2 = segundo (opcional). */
+	cadastroRfidSlot: 1 | 2 = 1;
 
-	registerRfidForCadastro(): void {
+	registerRfidForCadastro(slot: 1 | 2 = 1): void {
 		this.cadastroError = '';
 		this.cadastroMsg = '';
+		this.cadastroRfidSlot = slot;
 		this.cadastroRfidMode = true;
 		if (!this.readerConnected) {
 			this.readerStatus = 'Conecte o leitor ESP32 para capturar o cartão...';

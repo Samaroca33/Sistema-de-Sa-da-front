@@ -469,9 +469,26 @@
 								<option value="B">5º Ano B</option>
 							</select></label
 						>
+						<div class="form-section" style="grid-column: 1 / -1; margin-top: 8px">
+							<strong>Responsáveis</strong>
+							<small style="display: block; opacity: 0.75">
+								Pode ser mãe, pai, avó, avô, tio(a), tutor(a)... A criança pode não ter pais.
+							</small>
+						</div>
 						<label
 							>Nome do responsável<input [(ngModel)]="editDraft.parentName"
 						/></label>
+						<label
+							>Parentesco<select [(ngModel)]="editDraft.parentRelation">
+								<option
+									*ngIf="editDraft.parentRelation && !parentescos.includes(editDraft.parentRelation)"
+									[value]="editDraft.parentRelation"
+								>
+									{{ editDraft.parentRelation }}
+								</option>
+								<option *ngFor="let p of parentescos" [value]="p">{{ p }}</option>
+							</select></label
+						>
 						<label
 							>Telefone do responsável<input
 								type="tel"
@@ -481,7 +498,7 @@
 						<label
 							>Palavra-chave de segurança<input
 								[(ngModel)]="editDraft.keyword"
-								placeholder="Palavra combinada com os pais"
+								placeholder="Palavra combinada com o responsável"
 								autocomplete="off"
 							/></label>
 						<label class="check-label">
@@ -507,40 +524,51 @@
 								</option>
 							</select>
 						</label>
+						<div class="form-section" style="grid-column: 1 / -1; margin-top: 8px">
+							<strong>Cartões RFID</strong>
+							<small style="display: block; opacity: 0.75">
+								Até 2 cartões. Somente o 1º é obrigatório; esvazie o 2º para removê-lo.
+							</small>
+						</div>
 						<label>
-							Cartão RFID
+							Cartão RFID 1 (obrigatório)
 							<input
 								[(ngModel)]="editDraft.rfidCard"
 								placeholder="UID do cartão"
+								autocomplete="off"
+								[readOnly]="rfidRegisterMode && rfidRegisterSlot === 1"
 							/>
 						</label>
-						<div
-							class="rfid-register"
-							*ngIf="!rfidRegisterMode"
-						>
-							<button
-								class="secondary-btn"
-								type="button"
-								(click)="registerRfidForEdit()"
-							>
-								Cadastrar cartão RFID
+						<div class="rfid-register" *ngIf="!(rfidRegisterMode && rfidRegisterSlot === 1)">
+							<button class="secondary-btn" type="button" (click)="registerRfidForEdit(1)">
+								Cadastrar cartão RFID 1
 							</button>
 						</div>
-						<div
-							class="rfid-register"
-							*ngIf="rfidRegisterMode"
-						>
-							<button
-								class="secondary-btn"
-								type="button"
-								(click)="cancelRegisterRfid()"
-							>
+						<div class="rfid-register" *ngIf="rfidRegisterMode && rfidRegisterSlot === 1">
+							<button class="secondary-btn" type="button" (click)="cancelRegisterRfid()">
 								Cancelar leitura
 							</button>
-							<small
-								>Aproxime o cartão RFID do leitor para preencher
-								automaticamente.</small
-							>
+							<small>Aproxime o cartão RFID do leitor para preencher automaticamente.</small>
+						</div>
+						<label>
+							Cartão RFID 2 (opcional)
+							<input
+								[(ngModel)]="editDraft.rfidCard2"
+								placeholder="Opcional: UID do 2º cartão"
+								autocomplete="off"
+								[readOnly]="rfidRegisterMode && rfidRegisterSlot === 2"
+							/>
+						</label>
+						<div class="rfid-register" *ngIf="!(rfidRegisterMode && rfidRegisterSlot === 2)">
+							<button class="secondary-btn" type="button" (click)="registerRfidForEdit(2)">
+								Cadastrar cartão RFID 2
+							</button>
+						</div>
+						<div class="rfid-register" *ngIf="rfidRegisterMode && rfidRegisterSlot === 2">
+							<button class="secondary-btn" type="button" (click)="cancelRegisterRfid()">
+								Cancelar leitura
+							</button>
+							<small>Aproxime o cartão RFID do leitor para preencher automaticamente.</small>
 						</div>
 						<label class="edit-photo-field"
 							>Foto do aluno<input
@@ -1012,12 +1040,28 @@
 						/>
 					</label>
 
+					<div class="form-section" style="grid-column: 1 / -1; margin-top: 8px">
+						<strong>Responsáveis</strong>
+						<small style="display: block; opacity: 0.75">
+							Pode ser mãe, pai, avó, avô, tio(a), tutor(a)... A criança pode não
+							ter pais.
+						</small>
+					</div>
+
 					<label>
-						Responsável
+						Nome do responsável
 						<input
 							[(ngModel)]="cadastroDraft.parentName"
 							placeholder="Nome do responsável"
 						/>
+					</label>
+
+					<label>
+						Parentesco
+						<select [(ngModel)]="cadastroDraft.parentRelation">
+							<option value="">Selecione</option>
+							<option *ngFor="let p of parentescos" [value]="p">{{ p }}</option>
+						</select>
 					</label>
 
 					<label>
@@ -1033,47 +1077,82 @@
 						Palavra-chave de segurança
 						<input
 							[(ngModel)]="cadastroDraft.keyword"
-							placeholder="Palavra combinada com os pais"
+							placeholder="Palavra combinada com o responsável"
 							autocomplete="off"
 						/>
 					</label>
 
-					<label>
-						Parentesco
-						<select [(ngModel)]="cadastroDraft.parentRelation">
-							<option>Mãe</option>
-							<option>Pai</option>
-							<option>Avó</option>
-							<option>Avô</option>
-							<option>Responsável legal</option>
-						</select>
-					</label>
+					<div class="form-section" style="grid-column: 1 / -1; margin-top: 8px">
+						<strong>Cartões RFID</strong>
+						<small style="display: block; opacity: 0.75">
+							O aluno pode ter até 2 cartões. Somente o 1º é obrigatório.
+						</small>
+					</div>
 
 					<label>
-						Cartão RFID
+						Cartão RFID 1 (obrigatório)
 						<input
 							[(ngModel)]="cadastroDraft.rfidCard"
 							placeholder="Aproxime o cartão ou digite o UID"
 							autocomplete="off"
-							[readOnly]="cadastroRfidMode"
+							[readOnly]="cadastroRfidMode && cadastroRfidSlot === 1"
 						/>
 					</label>
 
 					<div
 						class="rfid-register"
-						*ngIf="!cadastroRfidMode"
+						*ngIf="!(cadastroRfidMode && cadastroRfidSlot === 1)"
 					>
 						<button
 							class="secondary-btn"
 							type="button"
-							(click)="registerRfidForCadastro()"
+							(click)="registerRfidForCadastro(1)"
 						>
-							Cadastrar cartão RFID
+							Cadastrar cartão RFID 1
 						</button>
 					</div>
 					<div
 						class="rfid-register"
-						*ngIf="cadastroRfidMode"
+						*ngIf="cadastroRfidMode && cadastroRfidSlot === 1"
+					>
+						<button
+							class="secondary-btn"
+							type="button"
+							(click)="cancelRegisterRfidCadastro()"
+						>
+							Cancelar leitura
+						</button>
+						<small
+							>Aproxime o cartão do leitor ESP32 para preencher o UID
+							automaticamente.</small
+						>
+					</div>
+
+					<label>
+						Cartão RFID 2 (opcional)
+						<input
+							[(ngModel)]="cadastroDraft.rfidCard2"
+							placeholder="Opcional: aproxime outro cartão ou digite o UID"
+							autocomplete="off"
+							[readOnly]="cadastroRfidMode && cadastroRfidSlot === 2"
+						/>
+					</label>
+
+					<div
+						class="rfid-register"
+						*ngIf="!(cadastroRfidMode && cadastroRfidSlot === 2)"
+					>
+						<button
+							class="secondary-btn"
+							type="button"
+							(click)="registerRfidForCadastro(2)"
+						>
+							Cadastrar cartão RFID 2
+						</button>
+					</div>
+					<div
+						class="rfid-register"
+						*ngIf="cadastroRfidMode && cadastroRfidSlot === 2"
 					>
 						<button
 							class="secondary-btn"
@@ -1278,9 +1357,26 @@
 								<option value="B">5º Ano B</option>
 							</select></label
 						>
+						<div class="form-section" style="grid-column: 1 / -1; margin-top: 8px">
+							<strong>Responsáveis</strong>
+							<small style="display: block; opacity: 0.75">
+								Pode ser mãe, pai, avó, avô, tio(a), tutor(a)... A criança pode não ter pais.
+							</small>
+						</div>
 						<label
 							>Nome do responsável<input [(ngModel)]="editDraft.parentName"
-							/></label>
+						/></label>
+						<label
+							>Parentesco<select [(ngModel)]="editDraft.parentRelation">
+								<option
+									*ngIf="editDraft.parentRelation && !parentescos.includes(editDraft.parentRelation)"
+									[value]="editDraft.parentRelation"
+								>
+									{{ editDraft.parentRelation }}
+								</option>
+								<option *ngFor="let p of parentescos" [value]="p">{{ p }}</option>
+							</select></label
+						>
 						<label
 							>Telefone do responsável<input
 								type="tel"
@@ -1290,7 +1386,7 @@
 						<label
 							>Palavra-chave de segurança<input
 								[(ngModel)]="editDraft.keyword"
-								placeholder="Palavra combinada com os pais"
+								placeholder="Palavra combinada com o responsável"
 								autocomplete="off"
 							/></label>
 						<label class="check-label">
@@ -1316,40 +1412,51 @@
 								</option>
 							</select>
 						</label>
+						<div class="form-section" style="grid-column: 1 / -1; margin-top: 8px">
+							<strong>Cartões RFID</strong>
+							<small style="display: block; opacity: 0.75">
+								Até 2 cartões. Somente o 1º é obrigatório; esvazie o 2º para removê-lo.
+							</small>
+						</div>
 						<label>
-							Cartão RFID
+							Cartão RFID 1 (obrigatório)
 							<input
 								[(ngModel)]="editDraft.rfidCard"
 								placeholder="UID do cartão"
+								autocomplete="off"
+								[readOnly]="rfidRegisterMode && rfidRegisterSlot === 1"
 							/>
 						</label>
-						<div
-							class="rfid-register"
-							*ngIf="!rfidRegisterMode"
-						>
-							<button
-								class="secondary-btn"
-								type="button"
-								(click)="registerRfidForEdit()"
-							>
-								Cadastrar cartão RFID
+						<div class="rfid-register" *ngIf="!(rfidRegisterMode && rfidRegisterSlot === 1)">
+							<button class="secondary-btn" type="button" (click)="registerRfidForEdit(1)">
+								Cadastrar cartão RFID 1
 							</button>
 						</div>
-						<div
-							class="rfid-register"
-							*ngIf="rfidRegisterMode"
-						>
-							<button
-								class="secondary-btn"
-								type="button"
-								(click)="cancelRegisterRfid()"
-							>
+						<div class="rfid-register" *ngIf="rfidRegisterMode && rfidRegisterSlot === 1">
+							<button class="secondary-btn" type="button" (click)="cancelRegisterRfid()">
 								Cancelar leitura
 							</button>
-							<small
-								>Aproxime o cartão RFID do leitor para preencher
-								automaticamente.</small
-							>
+							<small>Aproxime o cartão RFID do leitor para preencher automaticamente.</small>
+						</div>
+						<label>
+							Cartão RFID 2 (opcional)
+							<input
+								[(ngModel)]="editDraft.rfidCard2"
+								placeholder="Opcional: UID do 2º cartão"
+								autocomplete="off"
+								[readOnly]="rfidRegisterMode && rfidRegisterSlot === 2"
+							/>
+						</label>
+						<div class="rfid-register" *ngIf="!(rfidRegisterMode && rfidRegisterSlot === 2)">
+							<button class="secondary-btn" type="button" (click)="registerRfidForEdit(2)">
+								Cadastrar cartão RFID 2
+							</button>
+						</div>
+						<div class="rfid-register" *ngIf="rfidRegisterMode && rfidRegisterSlot === 2">
+							<button class="secondary-btn" type="button" (click)="cancelRegisterRfid()">
+								Cancelar leitura
+							</button>
+							<small>Aproxime o cartão RFID do leitor para preencher automaticamente.</small>
 						</div>
 						<label class="edit-photo-field"
 							>Foto do aluno<input
@@ -1513,7 +1620,7 @@
 					<input
 						[(ngModel)]="manualForm.keyword"
 						name="keyword"
-						placeholder="Palavra-chave cadastrada pelos pais"
+						placeholder="Palavra-chave cadastrada pelo responsável"
 						autocomplete="off"
 					/>
 				</label>

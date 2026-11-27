@@ -13,9 +13,17 @@ export interface Student {
   name: string;
   grade: string;
   class: string;
+  /** Nome do responsável (pode ser mãe, pai, avó, tio, tutor...). */
   parentName: string;
+  /** Parentesco do responsável. Categoria "Responsáveis": a criança pode não ter pais. */
   parentRelation: string;
+  /** Cartão RFID principal (obrigatório). */
   rfidCard: string;
+  /** Segundo cartão RFID (opcional): o aluno tem no máximo 2 cartões. */
+  rfidCard2?: string;
+  /** Ids dos cartões no back-end (usados para trocar/remover na edição). */
+  rfidCardId?: number;
+  rfidCard2Id?: number;
   isVan: boolean;
   /** Id do motorista da van selecionado (VanDriver.id), quando isVan = true. */
   vanDriverId?: string;
@@ -26,7 +34,7 @@ export interface Student {
   cpf?: string;
   birthDate?: string;
   guardianPhone?: string;
-  /** Palavra-chave de segurança informada pelos pais no cadastro. */
+  /** Palavra-chave de segurança combinada com o responsável no cadastro. */
   keyword?: string;
 }
 
@@ -38,6 +46,24 @@ export interface VanDriver {
   /** Telefone de contato do motorista (opcional). */
   phone?: string;
 }
+
+/** Parentescos da categoria "Responsáveis" (a criança pode não ter pais). */
+export const PARENTESCOS_RESPONSAVEL: readonly string[] = [
+  'Mãe',
+  'Pai',
+  'Avó',
+  'Avô',
+  'Tio(a)',
+  'Irmão(ã) maior de idade',
+  'Padrasto',
+  'Madrasta',
+  'Tutor(a) legal',
+  'Responsável legal',
+  'Outro',
+];
+
+/** Quantidade máxima de cartões RFID por aluno (somente o 1º é obrigatório). */
+export const MAX_CARTOES_ALUNO = 2;
 
 /** Forma de saída do aluno: com o motorista da van ou com um responsável. */
 export type ExitMode = 'VAN' | 'RESPONSAVEL';

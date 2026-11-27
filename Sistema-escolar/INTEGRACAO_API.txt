@@ -4,8 +4,8 @@ INTEGRACAO ANGULAR + SPRING BOOT
 O que já foi conectado no Angular:
 - GET /api/alunos para carregar alunos.
 - GET /api/cartoes para relacionar UID de cartões de aluno.
-- POST /api/alunos para criar o aluno.
-- POST /api/cartoes para cadastrar o UID como cartão do aluno após criar o aluno.
+- POST /api/alunos para criar o aluno já com os cartões (cartaoUid obrigatório e cartaoUid2 opcional) e o responsável (responsavelNome, responsavelParentesco, responsavelTelefone).
+- POST/PUT/DELETE /api/cartoes na edição do aluno: troca o UID, adiciona ou remove o 2º cartão.
 - POST /api/leituras para processar UID vindo do ESP32 pela porta serial USB.
 - POST /api/leituras/confirmacao para escolher um aluno quando o cartão é de responsável.
 - GET /api/chamadas para carregar a fila oficial do back-end (atualização a cada 5 segundos).
@@ -30,6 +30,13 @@ No terminal dentro da pasta do projeto:
 npm install
 npm start
 Abra http://localhost:4200
+
+REGRAS DE CARTÕES E RESPONSÁVEIS
+---------------------------------
+- Cada aluno pode ter até 2 cartões RFID; apenas o 1º é obrigatório (cadastro e edição).
+  O 2º pode ser removido esvaziando o campo; o 1º nunca pode ficar vazio.
+- A categoria é "Responsáveis": o parentesco engloba mãe, pai, avó, avô, tio(a), irmão(ã) maior,
+  padrasto, madrasta, tutor(a) legal etc., pois a criança pode não ter pais.
 
 LIMITAÇÕES QUE DEPENDEM DO BACK-END
 -----------------------------------
