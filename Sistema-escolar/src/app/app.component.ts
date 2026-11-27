@@ -919,7 +919,17 @@ readonly navItems: NavItem[] = [
 		this.manualConfirmBusy = true;
 		this.apiActionError = '';
 		try {
-			await this.svc.callManual(student);
+			// Envia o nome de quem busca e a chave de segurança ao back-end.
+			// Se o back-end ainda não aceita esses campos, repete sem eles.
+			try {
+				await this.svc.callManual(student, guardian, this.manualForm.keyword.trim());
+			} catch (extraFieldError) {
+				console.warn(
+					'Back-end sem suporte a responsavelBusca/palavraChave em /chamadas/manual; reenviando só com alunoId.',
+					extraFieldError,
+				);
+				await this.svc.callManual(student);
+			}
 			this.manualConfirmed = student;
 			this.successNotice = jaChamado
 				? `Chamada de ${student.name} reenviada para a TV.`

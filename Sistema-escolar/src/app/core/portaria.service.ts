@@ -27,6 +27,8 @@ interface AlunoApi {
 	ativo: boolean;
 	cpf?: string | null;
 	dataNascimento?: string | null;
+	/** Palavra-chave de segurança (campo novo no back-end; pode não vir ainda). */
+	palavraChave?: string | null;
 }
 
 interface CartaoApi {
@@ -297,7 +299,7 @@ export class PortariaService {
 			cpf: aluno.cpf || meta.cpf || '',
 			birthDate: aluno.dataNascimento || meta.birthDate || '',
 			guardianPhone: meta.guardianPhone || '',
-			keyword: meta.keyword || '',
+			keyword: aluno.palavraChave || meta.keyword || '',
 		};
 	}
 
@@ -377,6 +379,7 @@ export class PortariaService {
 			email: data.email?.trim() || null,
 			cpf: data.cpf?.trim() || null,
 			dataNascimento: data.birthDate || null,
+			palavraChave: data.keyword?.trim() || null,
 			matricula: `ALU${Date.now()}`,
 			ativo: true,
 		};
@@ -513,6 +516,7 @@ export class PortariaService {
 			email: student.email?.trim() || null,
 			cpf: student.cpf?.trim() || null,
 			dataNascimento: student.birthDate || null,
+			palavraChave: student.keyword?.trim() || null,
 			matricula: `ALU${student.id}`,
 			ativo: true,
 		};
@@ -781,11 +785,13 @@ export class PortariaService {
 	 * Só deve ser chamado DEPOIS da confirmação "é seu filho?" na tela —
 	 * antes disso nada é enviado ao back-end.
 	 */
-	async callManual(student: Student): Promise<void> {
+	async callManual(student: Student, guardianName?: string, keyword?: string): Promise<void> {
+		const body: Record<string, unknown> = { alunoId: Number(student.id) };
+		// Campos novos: o back-end pode ignorá-los até implementar o suporte.
+		if (guardianName?.trim()) body['responsavelBusca'] = guardianName.trim();
+		if (keyword?.trim()) body['palavraChave'] = keyword.trim();
 		const call = await firstValueFrom(
-			this.http.post<ChamadaApi>(`${API_BASE_URL}/chamadas/manual`, {
-				alunoId: Number(student.id),
-			}),
+			this.http.post<ChamadaApi>(`${API_BASE_URL}/chamadas/manual`, body),
 		);
 		this.calledToday.add(student.id);
 		// Mostra o aluno na fila na hora e reconcilia em segundo plano.
