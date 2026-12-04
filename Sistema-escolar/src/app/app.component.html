@@ -888,7 +888,7 @@
 				<div class="section-title">
 					<div>
 						<h2>Relatório Diário</h2>
-						<p>Histórico de saídas registradas nesta sessão.</p>
+						<p>Histórico de saídas de hoje, com todas as turmas.</p>
 					</div>
 					<button
 						class="secondary-btn"
@@ -924,8 +924,17 @@
 
 				<select
 					class="report-filter"
+					[(ngModel)]="reportMode"
+				>
+					<option value="all">Todas as formas de saída</option>
+					<option value="VAN">🚐 Saíram de van</option>
+					<option value="RESPONSAVEL">Saíram com responsável</option>
+				</select>
+				<select
+					class="report-filter"
 					[(ngModel)]="reportGrade"
 				>
+					<option value="all">Todas as turmas</option>
 					<option value="5º Ano A">5º Ano A</option>
 					<option value="5º Ano B">5º Ano B</option>
 				</select>
@@ -939,6 +948,8 @@
 								<th>Turma</th>
 								<th>Saída</th>
 								<th>Com quem</th>
+								<th>Responsável</th>
+								<th>Data</th>
 								<th>Horário</th>
 							</tr>
 						</thead>
@@ -954,7 +965,16 @@
 										>{{ row.mode === 'VAN' ? 'Van' : 'Responsável' }}</span
 									>
 								</td>
-								<td>{{ row.releasedTo }}</td>
+								<td>{{
+									row.mode === 'VAN'
+										? 'Saiu com o motorista '
+											+ (vanDriverName(row.student) !== '—'
+												? vanDriverName(row.student)
+												: (row.releasedTo || 'da van'))
+										: row.releasedTo
+									}}</td>
+								<td>{{ row.student.parentName || '-' }}</td>
+								<td>{{ row.exitAt | date: 'dd/MM/yyyy' }}</td>
 								<td>{{ short(row.exitAt) }}</td>
 							</tr>
 						</tbody>

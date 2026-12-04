@@ -88,7 +88,9 @@ readonly navItems: NavItem[] = [
 	pending: Student | null = null;
 	manualConfirmed: Student | null = null;
 
-	reportGrade = '5º Ano A';
+	reportGrade = 'all';
+	/** Filtro de forma de saída no relatório: todos, van ou responsável. */
+	reportMode: 'all' | ExitMode = 'all';
 
 	/** Forma de saída escolhida na confirmação: van ou responsável. */
 	exitSide: ExitMode = 'RESPONSAVEL';
@@ -522,10 +524,50 @@ readonly navItems: NavItem[] = [
 			return;
 		}
 
-		// Não achou localmente: consulta a API apenas para IDENTIFICAR o cartão.
+		// Não achou localmente: tenta recarregar a lista de alunos (pode estar
+		// desatualizada), pois é dela que vêm ano, turma e responsável exibidos
+		// na confirmação. Depois consulta a API apenas para IDENTIFICAR o cartão.
 		// ATENÇÃO: /leituras registra a chamada no back-end e coloca o aluno na
 		// fila da TV. Por isso ela só pode ser chamada depois do "Sim, é meu
 		// filho" — nunca aqui.
+		if (this.svc.studentsLoading()) {
+			// Já há um carregamento em andamento; aguarda um pouco.
+			await new Promise((r) => setTimeout(r, 800));
+			const retry = this.svc
+				.students()
+				.find((s) => this.studentHasCard(s, clean));
+			if (retry) {
+				const jaChamado2 = this.svc.isCalled(retry.id);
+				this.childConfirm = {
+					uid: clean,
+					nome: retry.name,
+					fotoUrl: retry.photo,
+					detalhe: `${retry.grade} • Turma ${retry.class}`,
+					alunoId: Number(retry.id) || undefined,
+					jaChamado: jaChamado2,
+				};
+				this.readerStatus = `Cartão de ${retry.name} lido. Confirme na tela.`;
+				return;
+			}
+		} else if (this.svc.students().length === 0) {
+			await this.svc.loadStudents().catch(() => undefined);
+			const retry = this.svc
+				.students()
+				.find((s) => this.studentHasCard(s, clean));
+			if (retry) {
+				const jaChamado2 = this.svc.isCalled(retry.id);
+				this.childConfirm = {
+					uid: clean,
+					nome: retry.name,
+					fotoUrl: retry.photo,
+					detalhe: `${retry.grade} • Turma ${retry.class}`,
+					alunoId: Number(retry.id) || undefined,
+					jaChamado: jaChamado2,
+				};
+				this.readerStatus = `Cartão de ${retry.name} lido. Confirme na tela.`;
+				return;
+			}
+		}
 		if (this.readInFlight) return;
 		this.readInFlight = true;
 		try {
@@ -543,12 +585,19 @@ readonly navItems: NavItem[] = [
 				this.readerStatus = 'A API não reconheceu o cartão.';
 				return;
 			}
+			// A API não devolve ano/turma/responsável. Se o aluno já está
+			// carregado localmente (cadastro/edição), usa esses dados completos.
+			const localAluno = this.svc
+				.students()
+				.find((s) => Number(s.id) === Number(aluno.alunoId));
 			const jaChamado = this.svc.isCalled(aluno.alunoId);
 			this.childConfirm = {
 				uid,
-				nome: aluno.nome,
-				fotoUrl: aluno.fotoUrl,
-				detalhe: aluno.detalhe,
+				nome: localAluno?.name || aluno.nome,
+				fotoUrl: localAluno?.photo || aluno.fotoUrl,
+				detalhe: localAluno
+					? `${localAluno.grade} • Turma ${localAluno.class}`
+					: aluno.detalhe,
 				alunoId: aluno.alunoId,
 				jaChamado,
 			};
@@ -784,6 +833,11 @@ readonly navItems: NavItem[] = [
 		});
 	}
 
+	/** Nome do motorista da van vinculada ao aluno (para o relatório). */
+	vanDriverName(student: Student): string {
+		return this.svc.driverName(student.vanDriverId) || '—';
+	}
+
 	get reportByMode() {
 		const exits = this.svc.exits();
 		return {
@@ -793,18 +847,21 @@ readonly navItems: NavItem[] = [
 	}
 
 	get reportRows() {
-		if (this.reportGrade === 'all') return this.svc.exits();
+		const exits = this.svc
+			.exits()
+			.filter(
+				(record) => this.reportMode === 'all' || record.mode === this.reportMode,
+			);
+		if (this.reportGrade === 'all') return exits;
 		// O filtro usa o rótulo da turma (ex.: "5º Ano A").
 		const match = /^(\d+º Ano) ([AB])$/.exec(this.reportGrade);
 		const grade = match?.[1] ?? this.reportGrade;
 		const className = match?.[2];
-		return this.svc
-			.exits()
-			.filter(
-				(record) =>
-					record.student.grade === grade &&
-					(!className || record.student.class === className),
-			);
+		return exits.filter(
+			(record) =>
+				record.student.grade === grade &&
+				(!className || record.student.class === className),
+		);
 	}
 
 	get reportByGrade() {
